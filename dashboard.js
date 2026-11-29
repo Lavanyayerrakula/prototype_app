@@ -238,7 +238,7 @@ function render(){
 }
 $$("#chseg button").forEach(b=>b.onclick=()=>{ch=b.dataset.ch;$$("#chseg button").forEach(x=>x.setAttribute("aria-pressed",x===b));const y0=scrollY;render();scrollTo(0,y0);});
 addEventListener("hashchange",()=>{const v=location.hash.slice(1);if(["y25","y26","cmp"].includes(v)&&v!==view){view=v;render();}});
-const APP=window.TC_APP_URL||"https://lavanyayadav8888-blip.github.io/Vertical-Farming/";
+const APP=window.TC_APP_URL||"https://lavanyayerrakula.github.io/prototype_app/";
 $$(".toapp").forEach(x=>{ x.href=APP; x.insertAdjacentHTML("afterbegin",ic("arrow-left","sm")); });
 if(window.gsap&&window.ScrollTrigger) gsap.registerPlugin(ScrollTrigger);
 render();
