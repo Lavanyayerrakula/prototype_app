@@ -133,17 +133,18 @@ function login(role){ const c=AUTH[role], a=c.acc[Math.min(loginAcc,c.acc.length
  <div class="row between" style="font-size:13.5px"><label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" checked style="accent-color:var(--brand)"> Remember me</label><button type="button" class="linkbtn" id="lforgot">Forgot password?</button></div>
  <div class="error" id="lerr"></div>
  <button class="btn btn-primary btn-lg" id="lgo" style="width:100%">Sign in ${ic("arrow-right","sm")}</button>
- <div class="demo-note">${ic("info","sm")}<span>Demo login: the details are filled in for you. Passwords are never stored.</span></div>
+ <div class="demo-note">${ic("info","sm")}<span>${role==="customer"?"Demo login: the details are filled in for you. Passwords are never stored.":"Demo login: email and password (demo1234) are filled in. You sign in again each time you open this portal. The real system uses Auth0."}</span></div>
  ${role==="customer"?`<p class="center small muted">New customer? <button type="button" class="linkbtn" data-mode="up">Create an account</button></p>`:""}</div></form></div></div>`; }
 function loginInit(role){ const c=AUTH[role];
  $$("#lacc button").forEach(b=>b.onclick=()=>{ loginAcc=+b.dataset.acc; $$("#lacc button").forEach(x=>x.setAttribute("aria-pressed",x===b)); $("#le").value=c.acc[loginAcc][1]; $("#lerr").textContent=""; });
  $("#lshow").onclick=()=>{ const p=$("#lp"), s=p.type==="password"; p.type=s?"text":"password"; $("#lshow").innerHTML=ic(s?"eye-off":"eye","sm"); };
- $("#lforgot").onclick=()=>toast("Demo: any password works","info");
+ $("#lforgot").onclick=()=>toast(role==="customer"?"Demo: any password works":"Demo password: demo1234","info");
  $$("[data-mode]").forEach(b=>b.onclick=()=>{ custMode=b.dataset.mode; render(); });
  $("#lform").onsubmit=e=>{ e.preventDefault(); const m=$("#le").value.trim().toLowerCase(), pw=$("#lp").value; let err="", who=null;
   if(!/^\S+@\S+\.\S+$/.test(m)) err="Please enter a valid email.";
   else if(!pw) err="Please enter your password.";
   else if(role==="customer"){ who=S.customers.find(x=>x.email.toLowerCase()===m); if(!who) err="No account with that email. Create an account below."; }
+  else if(!c.acc.some(x=>x[1]===m)||pw!=="demo1234") err="Wrong email or password. This portal is for farm team members only.";
   $("#lerr").textContent=err; if(err){ if(G) G.fromTo("#lform",{x:-6},{x:0,duration:.4,ease:"elastic.out(1,.3)"}); return; }
   const btn=$("#lgo"); btn.disabled=true; btn.innerHTML=`<span class="spin"></span>Signing in`;
   setTimeout(()=>{ if(role==="customer"){ S.session.customer={id:who.id,name:who.name,av:who.type==="Restaurant"?"🍽️":"🏡"}; custTab="main"; }
@@ -443,12 +444,14 @@ function portalIn(){ $$("#pbody .card, #pbody .prod, #pbody .box, #pbody .table-
 /* ---------- router ---------- */
 const ROUTES=["home","about","crops","contact","staff","customer","founder"];
 let route=(()=>{ try{ const h=location.hash.slice(1); return ROUTES.includes(h)?h:"home"; }catch(_){ return "home"; } })();
+function leavePortal(r){ let ch=false; ["staff","founder"].forEach(k=>{ if(route===k&&r!==k&&S.session[k]&&!(S.tour&&S.tour.on)){ S.session[k]=null; ch=true; } }); if(ch) save(); }
 function go(r,force){ if(!ROUTES.includes(r)) r="home";
  if(!force&&route==="customer"&&r!=="customer"&&S.session.customer){ const cid=S.session.customer.id, n=cartLines(cid).length;
   if(n){ const dest={staff:"Staff portal",founder:"Founder portal",home:"Home page",crops:"Crops page",about:"About page",contact:"Contact page"}[r]||"next page";
    const m=modal(`<div style="padding:26px"><span class="iconbox orange">${ic("shopping-cart")}</span><h3 style="font-size:19px;margin-top:14px;padding-right:40px">You have ${n} item${n===1?"":"s"} in your cart</h3><p class="muted" style="margin-top:8px">Place your order first, or sign out of the customer portal to go to the ${dest}. Your cart is kept for next time you sign in.</p><div class="row" style="justify-content:flex-end;margin-top:22px;gap:8px"><button class="btn btn-secondary" id="gStay">${ic("shopping-cart","sm")}Go to my cart</button><button class="btn btn-primary" id="gOut">${ic("log-out","sm")}Sign out and continue</button></div></div>`);
    $("#gStay").onclick=()=>{ m.close(); custTab="cart"; render(); }; $("#gOut").onclick=()=>{ m.close(); S.session.customer=null; custMode="in"; save(); toast("Signed out of the customer portal","log-out"); go(r,true); }; return; }
   S.session.customer=null; custMode="in"; custTab="main"; save(); }
+ leavePortal(r);
  route=r; try{ history.replaceState(null,"","#"+r); }catch(_){} window.scrollTo({top:0}); render(); }
 function render(soft){
  killCharts(); if(window.ScrollTrigger) ScrollTrigger.getAll().forEach(t=>t.kill()); const r=route, y=soft?scrollY:0;
@@ -485,7 +488,8 @@ $("#resetDemo").innerHTML=`${ic("rotate-ccw","sm")}Reset demo data`;
 document.addEventListener("click",e=>{ const g=e.target.closest("[data-go]"); if(g){ e.preventDefault(); go(g.dataset.go); } });
 addEventListener("scroll",()=>$("#nav").classList.toggle("scrolled",scrollY>4),{passive:true});
 addEventListener("resize",()=>$$("[data-two]").forEach(g=>{ const [a,b]=g.dataset.two.split(","); g.style.gridTemplateColumns=innerWidth<1000?"1fr":`minmax(0,${a}fr) minmax(0,${b}fr)`; }));
-addEventListener("hashchange",()=>{ try{ const h=location.hash.slice(1); if(ROUTES.includes(h)&&h!==route){ route=h; scrollTo({top:0}); render(); } }catch(_){} });
+addEventListener("hashchange",()=>{ try{ const h=location.hash.slice(1); if(ROUTES.includes(h)&&h!==route){ leavePortal(h); route=h; scrollTo({top:0}); render(); } }catch(_){} });
 $("#resetDemo").onclick=()=>confirmBox("Reset the demo?","All staff records, customers, memberships and orders go back to the sample data, and everyone is signed out.",()=>{ S=seed(); save(); editId=null; toast("Demo data reset","rotate-ccw"); render(); });
+if(S.session.staff||S.session.founder){ S.session.staff=null; S.session.founder=null; save(); }
 render();
 })();
